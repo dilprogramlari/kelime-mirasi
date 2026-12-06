@@ -52,10 +52,12 @@
   /* ---------- gün mantığı ---------- */
   function sonTamam() { var m = 0; Object.keys(S.tamam).forEach(function (g) { m = Math.max(m, +g); }); return m; }
   function aktifGun() {
-    var son = sonTamam();
-    if (!son) return 1;
-    if (S.tamam[son] === bugun() && S.izin !== bugun()) return son;
-    return Math.min(son + 1, GUNSAY);
+    // Sıradaki gün = henüz tamamlanmamış ilk gün. Bugün bir gün bitirildiyse (ve "devam" denmediyse) o gün gösterilir.
+    var t = bugun(), bugunBiten = 0, ilk = 0;
+    Object.keys(S.tamam).forEach(function (g) { if (S.tamam[g] === t) bugunBiten = Math.max(bugunBiten, +g); });
+    for (var i = 1; i <= GUNSAY; i++) if (!S.tamam[i]) { ilk = i; break; }
+    if (bugunBiten && S.izin !== t) return bugunBiten;
+    return ilk || GUNSAY;
   }
   function gunuTamamla(n) {
     var t = bugun();
@@ -98,14 +100,14 @@
   /* ---------- sayfalar ---------- */
   function sayfaBugun(n) {
     var akt = aktifGun(); n = n || akt;
-    if (n > akt) n = akt;
     var bitti = !!S.tamam[n], kelimeler = KM.gunler[n - 1].map(function (id) { return KEL[id]; });
     var ekl = (n === akt) ? bekleyenEklenen() : [];
     var h = '<div class="gunbar"><div><h1>' + (n === akt ? "Bugünün kelimeleri" : n + ". günün kelimeleri") + "</h1>" +
       '<p class="alt">' + n + ". gün / " + GUNSAY + " · " + ANA.length + " kelimelik yolculuk</p></div><div>" +
       '<button class="btn" data-git="' + (n - 1) + '" ' + (n <= 1 ? "disabled" : "") + '>‹ Önceki gün</button> ' +
-      '<button class="btn" data-git="' + (n + 1) + '" ' + (n >= akt ? "disabled" : "") + ">Sonraki gün ›</button></div></div>" +
-      '<div class="ilerleme-cubuk"><i style="width:' + Math.round(100 * sonTamam() / GUNSAY) + '%"></i></div>';
+      '<button class="btn" data-git="' + (n + 1) + '" ' + (n >= GUNSAY ? "disabled" : "") + ">Sonraki gün ›</button></div></div>" +
+      '<div class="ilerleme-cubuk"><i style="width:' + Math.round(100 * Object.keys(S.tamam).length / GUNSAY) + '%"></i></div>';
+    if (n > akt && !bitti) h += '<p class="kutu-not">Bu günün sırası henüz gelmedi. İstersen şimdiden okuyup tamamlayabilirsin; sıradaki gün: <a href="#gun/' + akt + '">' + akt + '. gün</a>.</p>';
     kelimeler.forEach(function (k, i) { h += kart(k, (i + 1) + ". kelime"); });
     ekl.forEach(function (k) { h += kart(k, "Senin eklediğin kelime"); });
     h += '<div class="tamam-kutu">';
@@ -279,7 +281,7 @@
       '<div class="sayi"><b>' + seri() + "</b>gün üst üste</div>" + '<div class="sayi"><b>' + usta + "</b>iyice yerleşen kelime</div>" +
       '<div class="sayi"><b>' + vadesiGelen().length + "</b>bugün tekrar bekleyen</div>" + '<div class="sayi"><b>' + S.sinav.dogru + " / " + (S.sinav.dogru + S.sinav.yanlis) + "</b>doğru cevap</div></div>";
     h += '<h2>Günler</h2><div class="takvim">';
-    for (var i = 1; i <= GUNSAY; i++) h += '<a href="' + (i <= akt ? "#gun/" + i : "#ilerleme") + '" class="' + (S.tamam[i] ? "bitti " : "") + (i === akt ? "bugun" : "") + '" title="' + (S.tamam[i] ? "Tamamlandı: " + S.tamam[i] : i + ". gün") + '">' + i + "</a>";
+    for (var i = 1; i <= GUNSAY; i++) h += '<a href="' + "#gun/" + i + '" class="' + (S.tamam[i] ? "bitti " : "") + (i === akt ? "bugun" : "") + '" title="' + (S.tamam[i] ? "Tamamlandı: " + S.tamam[i] : i + ". gün") + '">' + i + "</a>";
     h += "</div><h2>Yedek</h2><p class=\"alt\">İlerlemen yalnız bu cihazda, bu tarayıcıda saklanır. Başka cihaza taşımak için yedek al.</p>" +
       '<button class="btn" id="yedekal">Yedeği indir</button> <label class="btn" style="display:inline-flex">Yedeği yükle<input type="file" id="yedekyukle" accept=".json" hidden></label>';
     $ana.innerHTML = h;
@@ -348,5 +350,21 @@
   });
   window.addEventListener("hashchange", yonlendir);
   olcekUygula(); yonlendir();
-  if ("serviceWorker" in navigator && /^https:/.test(location.href)) navigator.serviceWorker.register("sw.js").catch(function () {});
+  /* Güncelleme: internet varken her açılışta ve uygulamaya dönüldüğünde yeni sürüm denetlenir;
+     yeni sürüm gelince sayfa bir kez kendini yeniler ve kısa bir not gösterir. İlerleme kayıtları korunur. */
+  if ("serviceWorker" in navigator && /^https:/.test(location.href)) {
+    var ilkKontrol = !!navigator.serviceWorker.controller, yenilendi = false;
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (kayit) {
+      function denetle() { if (navigator.onLine) kayit.update().catch(function () {}); }
+      denetle();
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) denetle(); });
+      setInterval(denetle, 30 * 60 * 1000);
+    }).catch(function () {});
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!ilkKontrol || yenilendi) return; yenilendi = true;
+      try { sessionStorage.setItem("kmGuncellendi", "1"); } catch (e) {}
+      location.reload();
+    });
+  }
+  try { if (sessionStorage.getItem("kmGuncellendi")) { sessionStorage.removeItem("kmGuncellendi"); bildir("Program güncellendi ✓ (kayıtların korundu)"); } } catch (e) {}
 })();

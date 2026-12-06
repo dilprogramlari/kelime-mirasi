@@ -1,6 +1,6 @@
 // Kelime Mirası – çevrimdışı önbellek (ağ öncelikli)
-var SURUM = "km-202612050150";
-var DOSYALAR = ["./", "index.html", "stil.css?v=202612050150", "uygulama.js?v=202612050150", "veri.js?v=202612050150", "ikon.svg", "ikon-192.png", "manifest.webmanifest", "fontlar/Amiri-Arapca.woff2", "fontlar/Amiri-Arapca-Kalin.woff2"];
+var SURUM = "km-202612062249";
+var DOSYALAR = ["./", "index.html", "stil.css?v=202612062249", "uygulama.js?v=202612062249", "veri.js?v=202612062249", "ikon.svg", "ikon-192.png", "manifest.webmanifest", "fontlar/Amiri-Arapca.woff2", "fontlar/Amiri-Arapca-Kalin.woff2"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(SURUM).then(function (c) { return c.addAll(DOSYALAR.map(function (u) { return new Request(u, { cache: "reload" }); })); })); self.skipWaiting(); });
 self.addEventListener("activate", function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x.indexOf("km-") === 0 && x !== SURUM; }).map(function (x) { return caches.delete(x); })); })); self.clients.claim(); });
 self.addEventListener("fetch", function (e) {
