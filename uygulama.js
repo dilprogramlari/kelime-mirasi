@@ -8,6 +8,9 @@
   var GUNSAY = KM.gunler.length;
   var ARALIK = [0, 0, 1, 2, 4, 8, 16, 32]; // kutu → kaç gün sonra sorulur
   var $ana = document.getElementById("ana");
+  /* "Bize Yazın" Google Formu (sahibin hesabında). Boşsa ilgili düğmeler görünmez. kelime: KELIME yerine kelime konur. */
+  var FORM = { adres: "https://docs.google.com/forms/d/e/1FAIpQLSeuSCH2P_x5XPhgyOiDm8ZpHlH_c7hMmn-Hm3PxMeN4ePvjJg/viewform", kelime: "https://docs.google.com/forms/d/e/1FAIpQLSeuSCH2P_x5XPhgyOiDm8ZpHlH_c7hMmn-Hm3PxMeN4ePvjJg/viewform?usp=pp_url&entry.708250724=%F0%9F%93%9D+Kelime+%C3%B6nermek+istiyorum&entry.838904751=KELIME" };
+  function formKelime(w) { return FORM.kelime ? FORM.kelime.replace("KELIME", encodeURIComponent(w)) : FORM.adres; }
 
   /* ---------- kayıt ---------- */
   function yukle() {
@@ -252,6 +255,8 @@
     });
     if (bek.length) {
       h += '<div class="kutu-not" style="margin-top:14px"><b>Bekleyen ' + bek.length + ' kelime için:</b> aşağıdaki düğme hazır bir mesajı kopyalar. Claude ile konuşurken yapıştırman yeterli; Claude kelimeleri programa ekler ve uygulamayı günceller.<p><button class="btn dolu" id="ykopya">Claude’a gönderilecek mesajı kopyala</button></p></div>';
+      if (FORM.adres) h += '<div class="kutu-not" style="margin-top:10px">Kelimeni programın hazırlayıcısına da önerebilirsin; uygun görülürse herkesin programına eklenir:<p>' +
+        bek.map(function (x) { return '<a class="btn kucuk" target="_blank" rel="noopener" href="' + esc(formKelime(x.kelime)) + '">✉️ “' + esc(x.kelime) + '” kelimesini öner</a>'; }).join(" ") + "</p></div>";
     }
     $ana.innerHTML = h;
     document.getElementById("ykaydet").onclick = function () {
@@ -326,6 +331,13 @@
       b.onclick = function () { S.ayar.olcek = +b.getAttribute("data-olcek"); kaydet(); olcekUygula(); };
     });
   }
+  function sayfaYazin() {
+    $ana.innerHTML = '<h1>Bize yazın</h1><p class="alt">Kelime önerebilir, bir hata bildirebilir ya da görüşünüzü yazabilirsiniz. Ad ya da telefon sorulmaz.</p>' +
+      '<div class="kart"><p>📝 Önerdiğiniz kelimeler incelenir; uygun görülenler örnek cümlesi ve Osmanlıcasıyla herkesin programına eklenir.</p>' +
+      '<p>⚠️ Bir yazılışı, okunuşu ya da anlamı yanlış bulursanız lütfen bildirin.</p>' +
+      '<p><a class="btn dolu" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(FORM.adres) + '">✉️ Formu aç</a></p>' +
+      '<p class="ipucu">Form Google Formlar’da açılır; internet bağlantısı gerekir.</p></div>';
+  }
   function olcekUygula() { document.documentElement.style.setProperty("--olcek", S.ayar.olcek || 1); }
 
   /* ---------- yönlendirme ---------- */
@@ -334,6 +346,7 @@
     if (r[0] !== "tekrar") oturum = null;
     Array.prototype.forEach.call(document.querySelectorAll(".menu a"), function (a) { a.classList.toggle("secili", a.getAttribute("data-r") === r[0] || (r[0] === "gun" && a.getAttribute("data-r") === "bugun")); });
     if (window.speechSynthesis) speechSynthesis.cancel();
+    var yz = document.getElementById("menuYazin"); if (yz) yz.hidden = !FORM.adres;
     if (r[0] === "gun") sayfaBugun(Math.max(1, Math.min(GUNSAY, +r[1] || 1)));
     else if (r[0] === "tekrar") sayfaTekrar();
     else if (r[0] === "sozluk") sayfaSozluk("", false);
@@ -341,6 +354,7 @@
     else if (r[0] === "ekle") sayfaEkle();
     else if (r[0] === "ilerleme") sayfaIlerleme();
     else if (r[0] === "ayarlar") sayfaAyarlar();
+    else if (r[0] === "yazin") sayfaYazin();
     else sayfaBugun();
     scrollTo(0, 0);
   }

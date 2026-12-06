@@ -83,3 +83,4 @@ h2{font-size:21px;color:var(--ana);margin:1.2em 0 .4em}
   .takvim{grid-template-columns:repeat(7,1fr)}
 }
 @media print{.ust,.gunbar,.btn,.imza,.ses{display:none!important}.kart{break-inside:avoid;box-shadow:none}.gizli-cevap{filter:none}}
+[hidden]{display:none!important}
