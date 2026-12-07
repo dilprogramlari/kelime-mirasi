@@ -50,6 +50,15 @@
     if (sesler.length) u.voice = sesler.filter(function (v) { return /yelda/i.test(v.name); })[0] || sesler[0];
     speechSynthesis.speak(u);
   }
+  var calan = null;
+  function sesAttr(k, tur) { var t = KM.sesli && KM.sesli[k.id]; return (t && (t === 1 || String(t).indexOf(tur) >= 0)) ? ' data-ses="ses/' + k.id + '-' + tur + '.m4a"' : ""; }
+  function cal(yol, yedek) {
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    if (calan) { calan.pause(); calan = null; }
+    var a = new Audio(yol); calan = a;
+    a.onerror = function () { if (calan === a) { calan = null; oku(yedek); } };
+    var p = a.play(); if (p && p.catch) p.catch(function () { if (calan === a) { calan = null; oku(yedek); } });
+  }
   function okunusMetni(k) { return k.okunus.replace(/-/g, "").replace(/['’]/g, ""); }
 
   /* ---------- gün mantığı ---------- */
@@ -87,7 +96,7 @@
     var c = k.cumle;
     return '<article class="kart">' +
       '<div class="kart-ust"><div>' + (baslik ? '<div class="sira">' + esc(baslik) + "</div>" : "") +
-      '<div class="kelime">' + esc(k.kelime) + ' <button class="ses" data-oku="' + esc(okunusMetni(k)) + '" title="Okunuşunu dinle" aria-label="Okunuşunu dinle">🔊</button></div>' +
+      '<div class="kelime">' + esc(k.kelime) + ' <button class="ses" data-oku="' + esc(okunusMetni(k)) + '"' + sesAttr(k, "k") + ' title="Okunuşunu dinle" aria-label="Okunuşunu dinle">🔊</button></div>' +
       '<div class="okunus">Okunuşu: <b>' + esc(k.okunus) + "</b></div>" +
       '<div><span class="etiket">' + esc(k.koken) + '</span><span class="etiket">' + esc(k.tur) + "</span></div></div>" +
       '<div>' + osm(k.osmanlica, "kelime-osm") + "</div></div>" +
@@ -95,7 +104,7 @@
       '<p class="not"><i>Kökeni:</i> ' + esc(k.koken_not) + "</p>" +
       '<p class="not"><i>Kullanımı:</i> ' + esc(k.aciklama) + "</p>" +
       '<div class="cumle"><span class="bas">Örnek cümle — Osmanlıca</span>' + osm(c.osmanlica) +
-      '<span class="bas">Okunuşu</span><div class="lat">' + esc(c.latin) + ' <button class="ses" data-oku="' + esc(c.latin) + '" aria-label="Cümleyi dinle">🔊</button></div>' +
+      '<span class="bas">Okunuşu</span><div class="lat">' + esc(c.latin) + ' <button class="ses" data-oku="' + esc(c.latin) + '"' + sesAttr(k, "c") + ' aria-label="Cümleyi dinle">🔊</button></div>' +
       '<span class="bas">Bugünkü Türkçeyle</span><div class="bugun">' + esc(c.gunumuz) + "</div></div>" +
       "</article>";
   }
@@ -239,7 +248,7 @@
 
   /* --- kelime ekle --- */
   function sayfaEkle() {
-    var h = '<h1>Kelime ekle</h1><p class="alt">Öğrenmek istediğin eski bir kelimeyi yaz. Claude o kelimeyi bir cümlede kullanır, Osmanlıca yazılışını, okunuşunu ve bugünkü karşılığını hazırlar; kelime sonra “Bugün” sayfanda karşına çıkar.</p>' +
+    var h = '<h1>Kelime ekle</h1><p class="alt">Öğrenmek istediğin eski bir kelimeyi yaz ve programın hazırlayıcısına öner. Uygun görülen kelimeler örnek cümlesi, Osmanlıca yazılışı ve okunuşuyla programa eklenir; bir sonraki güncellemeyle senin programına da gelir.</p>' +
       '<div class="kart form"><label for="yk">Kelime</label><input id="yk" placeholder="ör. müstesna" autocomplete="off">' +
       '<label for="yn">Bildiğin anlamı ya da nerede duyduğun (isteğe bağlı)</label><input id="yn" placeholder="ör. bir kitapta okudum, ‘benzeri az bulunan’ gibi">' +
       '<p><button class="btn dolu" id="ykaydet">Listeme ekle</button></p></div>';
@@ -250,12 +259,11 @@
       var k = kelimeBul(x.kelime);
       h += '<div class="istek"><div><b>' + esc(x.kelime) + "</b>" + (x.not ? " <small>— " + esc(x.not) + "</small>" : "") + "<br>" +
         (k ? '<span class="hazir">✓ Hazır: ' + (k.kaynak === "ana" ? "programda zaten var (" + gunuBul(k.id) + ". gün)" : "cümlesi ve Osmanlıcası eklendi") + ' — <a href="#kelime/' + k.id + '">aç</a></span>'
-           : '<span class="bekliyor">⏳ Cümle ve Osmanlıca yazılışı bekleniyor</span>') +
+           : '<span class="bekliyor">⏳ Henüz programda yok — önerdiysen inceleniyor</span>') +
         '</div><button class="btn kucuk" data-sil="' + i + '">Sil</button></div>';
     });
     if (bek.length) {
-      h += '<div class="kutu-not" style="margin-top:14px"><b>Bekleyen ' + bek.length + ' kelime için:</b> aşağıdaki düğme hazır bir mesajı kopyalar. Claude ile konuşurken yapıştırman yeterli; Claude kelimeleri programa ekler ve uygulamayı günceller.<p><button class="btn dolu" id="ykopya">Claude’a gönderilecek mesajı kopyala</button></p></div>';
-      if (FORM.adres) h += '<div class="kutu-not" style="margin-top:10px">Kelimeni programın hazırlayıcısına da önerebilirsin; uygun görülürse herkesin programına eklenir:<p>' +
+      if (FORM.adres) h += '<div class="kutu-not" style="margin-top:14px"><b>Bekleyen ' + bek.length + ' kelimeni öner:</b> düğmeye basınca öneri formu açılır, kelime yazılı gelir; göndermen yeterli.<p>' +
         bek.map(function (x) { return '<a class="btn kucuk" target="_blank" rel="noopener" href="' + esc(formKelime(x.kelime)) + '">✉️ “' + esc(x.kelime) + '” kelimesini öner</a>'; }).join(" ") + "</p></div>";
     }
     $ana.innerHTML = h;
@@ -264,17 +272,12 @@
       if (!w) { bildir("Önce bir kelime yaz."); return; }
       if (S.istekler.some(function (x) { return norm(x.kelime) === norm(w); })) { bildir("Bu kelime listende zaten var."); return; }
       S.istekler.push({ kelime: w, not: n, tarih: bugun() }); kaydet();
-      var k = kelimeBul(w); bildir(k ? "Bu kelime programda zaten var!" : "Eklendi. Cümlesi için Claude’a gönder.");
+      var k = kelimeBul(w); bildir(k ? "Bu kelime programda zaten var!" : "Eklendi. Şimdi aşağıdaki düğmeyle öner.");
       sayfaEkle();
     };
     Array.prototype.forEach.call($ana.querySelectorAll("[data-sil]"), function (b) {
       b.onclick = function () { S.istekler.splice(+b.getAttribute("data-sil"), 1); kaydet(); sayfaEkle(); };
     });
-    var kp = document.getElementById("ykopya");
-    if (kp) kp.onclick = function () {
-      kopyala("Kelime Mirası programına şu kelimeleri ekle; her birini bir cümlede kullan, Osmanlıca yazılışlarını, okunuşlarını ve bugünkü karşılıklarını ver:\n" +
-        bek.map(function (x) { return "- " + x.kelime + (x.not ? " (" + x.not + ")" : ""); }).join("\n"), "Mesaj kopyalandı. Claude’a yapıştırabilirsin.");
-    };
   }
 
   /* --- ilerleme --- */
@@ -307,10 +310,24 @@
       '<p><button class="btn dolu" id="ics">📅 Takvimime günlük hatırlatma ekle</button></p>' +
       '<p class="ipucu">Düğme küçük bir takvim dosyası (.ics) indirir. Dosyayı açınca telefonun ya da bilgisayarının takvimi “ekle” diye sorar; bir kez eklemen yeter, her gün tekrarlanır. İnternet ya da üyelik gerekmez.</p></div>' +
       '<h2>Programı paylaş</h2><div class="kart"><p>Adres: <b>https://dilprogramlari.github.io/kelime-mirasi/</b></p><button class="btn" id="sitepaylas">Adresi paylaş</button> <a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent("Kelime Mirası – unutulmaya yüz tutmuş kelimelerimiz, her gün üç kelime: https://dilprogramlari.github.io/kelime-mirasi/") + '">WhatsApp ile gönder</a><p class="ipucu">Telefonda tarayıcının menüsünden “Ana ekrana ekle” derseniz uygulama gibi açılır ve internetsiz de çalışır.</p></div>' +
+      (KM.sesli && Object.keys(KM.sesli).length && window.caches ? '<h2>İnternetsiz dinleme</h2><div class="kart"><p>Kelimeleri ve cümleleri internet yokken de dinlemek isterseniz sesleri bir kez cihazınıza indirin (yaklaşık ' + Math.max(1, Math.round(Object.keys(KM.sesli).length * 0.07)) + ' MB). Dinlediğiniz sesler zaten kendiliğinden saklanır.</p><button class="btn" id="sesindir">🔊 Sesleri cihaza indir</button> <span id="sesdurum" class="ipucu"></span></div>' : '') +
       '<h2>Yazı boyutu</h2><div class="kart"><button class="btn" data-olcek="1">Normal</button> <button class="btn" data-olcek="1.15">Büyük</button> <button class="btn" data-olcek="1.3">Çok büyük</button></div>' +
       '<h2>Bu program hakkında</h2><div class="kart"><p>' + ANA.length + " kelime, " + GUNSAY + ' günde üçer üçer verilir. Her kelimede okunuş, Osmanlıca yazılış, köken, bugünkü karşılık ve Osmanlıca–Latin–bugünkü Türkçe üçlüsüyle bir örnek cümle vardır.</p>' +
-      '<p class="ipucu">Osmanlıca yazılışlar ve örnek cümleler bu program için hazırlanmıştır; Osmanlıca bilen bir uzmanın gözden geçirmesi önerilir. Sesli okuma cihazın kendi Türkçe sesiyle Latin okunuşu seslendirir. Veri sürümü: ' + esc(KM.surum) + "</p></div>";
+      '<p class="ipucu">Osmanlıca yazılışlar ve örnek cümleler bu program için hazırlanmıştır; Osmanlıca bilen bir uzmanın gözden geçirmesi önerilir. Kelimeler ve örnek cümleler program hazırlayıcısının sesinden, yapay zekâ ses kopyasıyla seslendirilmiştir; sesi henüz hazırlanmamış kelimelerde cihazın kendi Türkçe sesi okur. Veri sürümü: ' + esc(KM.surum) + "</p></div>";
     $ana.innerHTML = h;
+    var si = document.getElementById("sesindir");
+    if (si) si.onclick = function () {
+      var yollar = []; Object.keys(KM.sesli).forEach(function (id) { var t = String(KM.sesli[id]); if (t === "1") t = "kc"; t.split("").forEach(function (x) { yollar.push("ses/" + id + "-" + x + ".m4a"); }); });
+      var d = document.getElementById("sesdurum"), n = 0, hata = 0; si.disabled = true;
+      caches.open("km-ses").then(function (c) {
+        function sonraki() {
+          if (!yollar.length) { d.textContent = hata ? (hata + " ses indirilemedi; internet bağlantısını kontrol edip yeniden deneyin.") : "Tamam ✓ Tüm sesler cihazınızda."; si.disabled = false; return; }
+          var y = yollar.shift();
+          c.match(y).then(function (v) { return v || c.add(y); }).catch(function () { hata++; }).then(function () { n++; d.textContent = n + " / " + (n + yollar.length); sonraki(); });
+        }
+        sonraki();
+      });
+    };
     document.getElementById("sitepaylas").onclick = function () {
       var u = "https://dilprogramlari.github.io/kelime-mirasi/";
       if (navigator.share) navigator.share({ title: "Kelime Mirası", text: "Unutulmaya yüz tutmuş kelimelerimiz – her gün üç kelime", url: u }).catch(function () {});
@@ -346,6 +363,7 @@
     if (r[0] !== "tekrar") oturum = null;
     Array.prototype.forEach.call(document.querySelectorAll(".menu a"), function (a) { a.classList.toggle("secili", a.getAttribute("data-r") === r[0] || (r[0] === "gun" && a.getAttribute("data-r") === "bugun")); });
     if (window.speechSynthesis) speechSynthesis.cancel();
+    if (calan) { calan.pause(); calan = null; }
     var yz = document.getElementById("menuYazin"); if (yz) yz.hidden = !FORM.adres;
     if (r[0] === "gun") sayfaBugun(Math.max(1, Math.min(GUNSAY, +r[1] || 1)));
     else if (r[0] === "tekrar") sayfaTekrar();
@@ -359,7 +377,7 @@
     scrollTo(0, 0);
   }
   document.addEventListener("click", function (e) {
-    var o = e.target.closest("[data-oku]"); if (o) { oku(o.getAttribute("data-oku")); return; }
+    var o = e.target.closest("[data-oku]"); if (o) { if (o.getAttribute("data-ses")) cal(o.getAttribute("data-ses"), o.getAttribute("data-oku")); else oku(o.getAttribute("data-oku")); return; }
     var g = e.target.closest("[data-git]"); if (g && !g.disabled) location.hash = "#gun/" + g.getAttribute("data-git");
   });
   window.addEventListener("hashchange", yonlendir);
